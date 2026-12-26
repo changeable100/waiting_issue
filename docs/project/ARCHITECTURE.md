@@ -1,64 +1,58 @@
-# 总体架构与模块接口规范
+# 总体架构、双向预测链路与模块接口规范
 
 维护模块：技术路线、指标规范与研究协调（钟靓童）  
 模型协议维护：仿真核心模块（邹佩希）
 
-## 一、五模块协作数据流
+## 一、五模块协作与双候选场景插拔架构
 
-系统按职责解耦为五个独立模块，通过带版本号的 UTF-8 JSON 配置文件与 Python 函数接口衔接，禁止前端或优化脚本私自重写一套等待计算逻辑：
+系统按五人主责划分为五个解耦模块。针对末端物理场景的**方案 A（纯柜阻塞，`schema_version 1.0`）**与**方案 B（柜→架→窗口三级溢出，`schema_version 2.0-draft`）**，通过统一的 JSON 配置提供器与仿真预测接口接入，不影响整体五模块分工拓扑：
 
 ```mermaid
 flowchart LR
-    S["1. 技术规范与口径 (钟靓童)<br/>字段字典 / 采集模板 / 验收标准"] --> P["2. 数据清洗与参数标定 (陆遥)<br/>data_processing/ → data/parameters/"]
-    S --> V["实证留出集验证 (陆遥)<br/>research/validation/"]
-    RAW["文献参数 / 匿名实地观测 / 问卷 / 合成样本"] --> P
-    P -->|"schema_version 1.0 JSON<br/>(拟合集情境参数)"| M["3. SimPy 仿真核心 (邹佩希)<br/>locker_model/ (simulate / predict)"]
-    M -->|"统一仿真评估接口"| O["4. 配置优化与敏感性分析 (陈子吉)<br/>optimization/ → results/optimization/"]
-    M -->|"predict / trace 输出"| W["5. 正式后端与交互前端 (王泽宇)<br/>backend/ + web/ + miniprogram/"]
-    O -->|"候选方案 / 收益 / 约束 JSON"| W
-    P -->|"按日期隔离的独立留出集"| V
-    M -->|"同口径预测分布"| V
+    S["1. 技术规范与双方案口径 (钟靓童)<br/>docs/project/ + docs/scenarios/"] --> P["2. 数据清洗、参数标定与验证 (陆遥)<br/>问卷 / 文献 / 模拟 → data/parameters/"]
+    S --> M["3. SimPy 离散事件仿真核心 (邹佩希)<br/>locker_model/ (方案A 1.0 / 方案B 2.0-draft)"]
+    P -->|"版本化情境 JSON 配置"| M
+    M -->|"等待分布 / 通道分流 / 分时段延迟"| BI["双向预测与服务适配层<br/>T1→T3 正推 & T3→T1 反推"]
+    M -->|"统一仿真评估入口"| O["4. 容量与通道配置优化 (陈子吉)<br/>optimization/ → results/optimization/"]
+    BI --> W["5. 正式后端、网页与小程序交互 (王泽宇)<br/>backend/ + web/ + miniprogram/"]
+    O -->|"候选方案 / 收益 / 约束对比 JSON"| W
+    P -->|"验证报告与误差/稳定性统计"| W
 ```
 
-## 二、模块输入输出交接矩阵
+- **方案 A 详细接口与指标规范**：[`docs/scenarios/scheme_a_baseline_blocking/02_metrics_and_contract.md`](../scenarios/scheme_a_baseline_blocking/02_metrics_and_contract.md)
+- **方案 B 详细接口与指标规范**：[`docs/scenarios/scheme_b_tiered_overflow/02_metrics_and_contract.md`](../scenarios/scheme_b_tiered_overflow/02_metrics_and_contract.md)
 
-沿用 `zpx/model-development` 已实现的 `schema_version: "1.0"` 作为共同起点。任何涉及字段含义、单位或必填项的改动必须先记录于 `docs/decisions/DECISION_LOG.md`，由相关主责人共同确认后升级版本号。
+---
 
-| 交接环节 | 交付方 → 接收方 | 核心交付物与接口契约 | 边界约束 |
-| --- | --- | --- | --- |
-| 规范到全员 | 钟靓童 → 全体成员 | `DATA_AND_METRICS.md`、`COLLECTION_SPEC.md`、`DECISION_LOG.md` | 统一时间单位（分钟）、指标名称、来源标签与统计窗口 |
-| 参数到仿真 | 陆遥 → 邹佩希 / 王泽宇 / 陈子吉 | `registry.json` 与分情境 JSON 配置（含 `schema_version`、`source_kind`、`provenance`、`arrival_profiles`、三类延迟样本池） | 缺失情境显式缺失报错，禁止静默回退到晴天或合成参数；留出集日期不进入拟合配置 |
-| 仿真到优化 | 邹佩希 → 陈子吉 | `locker_model.simulate`、`predict`、`compare_capacities` | 陈子吉通过修改配置副本中的 `lockers` 调用模型，不直接修改 SimPy 事件流 |
-| 仿真到服务 | 邹佩希 → 王泽宇 | `JsonParameterProvider.get_config`、`predict`、异常类型约定 | HTTP 路由、并发限额、超时与带版本缓存由 `backend/` 负责，模型层不耦合 Web 框架 |
-| 优化到展示 | 陈子吉 → 王泽宇 | 候选方案 ID、`lockers` 配置、目标等待指标、成本约束、基线对比与参数版本 | 前端直接展示可追溯的优化输出，不在前端另写推荐算法，明确区分合成与实测结论 |
-| 验证到材料 | 陆遥 → 钟靓童 / 王泽宇 | 基于 `locker_model.evaluation.evaluate` 的留出集 `n`、`mae_min`、`interval_coverage` 及适用情境报告 | 预测值与观测值必须使用完全相同的等待指标口径；区间须说明构造方法 |
+## 二、$T_1 \leftrightarrow T_3$ 双向预测标准计算架构
 
-## 三、现行核心调用协议（`schema_version 1.0` 基线）
+为落实立项申请书中“已知下单时刻 $T_1$ 预测取餐时刻 $T_3$，以及已知期望取餐时刻 $T_3^*$ 反推建议下单时刻 $T_1^*$”的核心功能，同时避免在仿真引擎内部强行耦合复杂的上游骑手路径优化，采用**“上游经验耗时分布 + 末端分时段仿真延迟表”**两段合成架构：
 
-当前仿真核心与本地原型位于 `zpx/model-development` 分支（详细字段校验规则以该分支 `docs/02_contract.md` 为准）：
+1. **上游耗时分布 $\Delta_{\text{up}}$**：由配置中的上游配送耗时样本池（$U = T_2 - T_1$，来自校园问卷/历史订单截图或文献基准）提供。
+2. **末端分时段条件延迟 $\Delta_{\text{end}}(\tau)$**：对选定情境运行多轮 SimPy 仿真，按订单到站相对时刻 $\tau \in [0, H)$ 切分时间片（如每 10 分钟一档），统计各时间片内的末端总驻留时长 $T_3 - T_2$ 分布（在方案 B 中同步统计该时间片进入“柜 / 架 / 窗口”三通道的概率）。
+3. **正向预测接口（$T_1 \to T_3$）**：
+   - 输入：`scenario_id`、计划下单时刻 $T_1$；
+   - 计算：对 $\Delta_{\text{up}}$ 抽样得到预计到站时刻 $T_2 = T_1 + U$，匹配对应时间片 $\tau$ 的末端延迟分布合成总时长 $T_3 - T_1$，返回预计取餐时刻均值、`p50`、80% 预测区间 `[p10, p90]` 及拥堵提示（方案 B 同时返回进柜/上架/排窗口概率）。
+4. **反向推算接口（$T_3^* \to T_1^*$）**：
+   - 输入：`scenario_id`、期望取餐时刻 $T_3^*$（如 `12:10`）、准点把握分位水平 $\alpha$（默认 `0.80`）；
+   - 计算：在候选下单时间网格（如 $T_3^* - 90\text{ min}$ 至 $T_3^* - 15\text{ min}$，步长 1—5 分钟）上评估正向预测的 $\alpha$ 分位数 $\hat{T}_{3,\alpha}(T_1)$，输出满足 $\hat{T}_{3,\alpha}(T_1) \le T_3^*$ 的**最迟建议下单时刻 $T_1^*$**（方案 B 可附加输出高概率进柜秒取的错峰下单时刻）。
 
-```python
-from locker_model import predict, simulate, compare_capacities
-from locker_model.adapters import JsonParameterProvider
+> **职责衔接提醒**：上述双向预测聚合函数既可封装在 `locker_model/service.py` 供后端直接调用，也可在 `backend/` 服务层基于 `simulate`/`predict` 输出封装；须由邹佩希与王泽宇确认唯一实现位置（见 `DR-02`），禁止前后端各自手写不同公式。
 
-provider = JsonParameterProvider('examples/registry.json')
-config = provider.get_config('weekday_clear_lunch_normal')
-summary = predict(config, seed=42, replications=20)
-trace = simulate(config, seed=42)
-variants = compare_capacities(config, [8, 16, 24], seed=42, replications=20)
-```
+---
 
-### 服务层与模型层错误映射约定
+## 三、跨模块交接与错误映射基准
 
-- **输入结构或数值非法**（模型抛出 `ValueError` / `KeyError` / `TypeError`）：正式后端统一映射为 `HTTP 400`（`INVALID_MODEL_INPUT`）。
-- **请求情境无对应参数或尚未采集完成**：正式后端统一映射为 `HTTP 422`（`SCENARIO_NOT_AVAILABLE`），前端明确提示该情境暂无可用参数。
-- **运行依赖或未预期内部错误**：正式后端统一映射为 `HTTP 500`，服务端记录内部日志，不向客户端暴露主机路径或堆栈信息。
-- **零订单有效窗口**（如空轨迹 `[]`）：返回 `HTTP 200`，各等待指标 `count = 0`，`mean`/`p50`/`p90`/`p95`/`max` 均为 `null`，界面展示“无可用订单样本”，不得渲染为 `0 分钟`。
+| 交接环节 | 交付方 → 接收方 | 交付内容与要求 |
+| --- | --- | --- |
+| 场景与口径规范 | 钟靓童 → 全体成员 | 顶层规范与方案 A / B 子目录字典、数据溯源规则、决定记录 |
+| 参数到仿真 | 陆遥 → 邹佩希 / 陈子吉 / 王泽宇 | `registry.json` 与分情境 JSON 配置（含 `source_kind`、`provenance`、到站轨迹、上游耗时与末端服务样本池） |
+| 仿真到优化与服务 | 邹佩希 → 陈子吉 / 王泽宇 | `simulate`、`predict`、`compare_capacities`（及拍板后的方案 B 或双向预测辅助接口） |
+| 优化到展示 | 陈子吉 → 王泽宇 | 不少于 3 组候选配置、成本约束、等待与溢出指标对比表及敏感性结果 |
+| 验证到材料 | 陆遥 → 钟靓童 / 王泽宇 | 数据清洗报告、留出集误差或理论/蒙特卡洛稳定性验证报告 |
 
-## 四、待升级协议项（需经评审后演进至 `1.1`）
-
-根据研究需要，以下能力属于下一阶段待扩展协议项，在邹佩希完成实现并更新契约前，调用方不得假设现有 `1.0` 已支持：
-
-1. **窗口初始占用与预热参数**：例如各柜初始占用格口数 `initial_occupied` 及剩余占用时长分布，或显式预热期长度 `warmup_min`（见 `DR-04`）。
-2. **多柜分柜样本池或溢出策略扩展**：当前同一配置文件内各柜共用通知、步行、操作延迟样本池，且订单按 `locker_id` 固定投递。
-3. **版本溯源元数据**：正式服务响应与优化结果文件中附加 `parameter_version` 与 `model_version` 字段，防止缓存混用过期结果。
+### HTTP 服务层统一错误与空样本约定
+- 非法输入参数或配置校验失败：`HTTP 400`（`INVALID_MODEL_INPUT`）。
+- 请求情境尚未标定或无数据：`HTTP 422`（`SCENARIO_NOT_AVAILABLE`），**严禁静默回退到晴天或合成参数**。
+- 零订单窗口：`HTTP 200`，均值与分位数返回 `null`，前端展示“无可用订单样本”，不得渲染为 `0 分钟`。
+- 服务端未知异常：`HTTP 500`，内部记录日志，不向客户端暴露服务器路径或堆栈。
