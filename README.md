@@ -33,6 +33,8 @@ python -m venv .venv
 
 ## 公共文档
 
+- [五人详细分工方案 在线阅读](docs/project/FIVE_MEMBER_PLAN.md)
+- [五人详细分工方案 Word原件](docs/project/五人详细分工方案.docx)
 - [项目目标与计划](docs/project/PROJECT_PLAN.md)
 - [总体架构与模块接口](docs/project/ARCHITECTURE.md)
 - [成员分工与协作](docs/project/COLLABORATION.md)
@@ -40,3 +42,5 @@ python -m venv .venv
 - [匿名观测字段模板](data/templates/observations_template.csv)
 
 本仓库不包含原申请书中的学号、联系方式或其他个人资料；实测数据上传前需确认采集权限与匿名化处理。未选择项目开源许可证，仓库可见性不代表已授予通用开源许可。
+
+五人主责为：王泽宇负责正式系统与集成交付，钟靓童负责技术路线和统一规范，邹佩希负责仿真核心，陆遥负责数据参数与实证验证，陈子吉负责优化算法和方案比较。成员对接说明见 [docs/agents](docs/agents)。新增目录和分支仍是方案建议，不代表已经实现；钟靓童技术材料见 [zlt/technical-plan](https://github.com/changeable100/waiting_issue/tree/zlt/technical-plan)。
