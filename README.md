@@ -68,6 +68,8 @@ python -m venv .venv
 
 ## 对接与阶段检查材料
 
+当前五人职责、文件归属、交接和验收见 [五人详细分工方案](docs/project/FIVE_MEMBER_PLAN.md)，可下载 [Word原件](docs/project/五人详细分工方案.docx)。王泽宇负责系统集成，钟靓童负责技术规范，邹佩希负责仿真核心，陆遥负责数据与验证，陈子吉负责优化；对应 `docs/agents/` 已同步。技术方案的选择和接口扩展仍需结合钟靓童技术分支评审，本次更新不表示新增功能已经实现。
+
 先阅读 [开发边界](docs/01_scope_and_plan.md) 与 [统一接口](docs/02_contract.md)。`docs/agents/` 中按成员分别准备了可以直接复制给 agent 的任务说明。`reports/` 中七份逐步报告对应七个已完成步骤，`reports/00_teacher_summary.md` 是阶段汇总。
 
 仿真资源语义参考 [SimPy 官方共享资源说明](https://simpy.readthedocs.io/en/stable/simpy_intro/shared_resources.html)；依赖锁定为 4.1.1。未引用申请书里的未核验市场数字作为实验事实。
