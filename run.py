@@ -1,4 +1,4 @@
-"""python run.py test | demo | predict --config ... --seed 42 --replications 20"""
+"""python run.py test | demo | predict | pickup-sensitivity"""
 import argparse
 import json
 import sys
@@ -11,9 +11,9 @@ from locker_model import predict
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command', choices=['test', 'demo', 'predict'])
+    parser.add_argument('command', choices=['test', 'demo', 'predict', 'pickup-sensitivity'])
     parser.add_argument('--config', type=Path, default=ROOT / 'examples' / 'synthetic_config.json')
-    parser.add_argument('--output', type=Path, default=ROOT / 'results' / 'prediction.json')
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--replications', type=int, default=20)
     args = parser.parse_args()
@@ -28,10 +28,16 @@ def main():
         return
     try:
         config = json.loads(args.config.read_text(encoding='utf-8'))
-        result = predict(config, seed=args.seed, replications=args.replications)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
-        print(args.output)
+        if args.command == 'pickup-sensitivity':
+            from experiments import run_pickup_sensitivity
+            result = run_pickup_sensitivity(config, seed=args.seed, replications=args.replications)
+            output = args.output or ROOT / 'results' / 'pickup_sensitivity.json'
+        else:
+            result = predict(config, seed=args.seed, replications=args.replications)
+            output = args.output or ROOT / 'results' / 'prediction.json'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+        print(output)
     except (ValueError, KeyError, TypeError, OSError) as exc:
         parser.error(str(exc))
 

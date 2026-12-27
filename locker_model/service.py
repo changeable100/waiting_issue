@@ -13,6 +13,9 @@ def predict(config, *, seed=0, replications=20):
     pooled = {f: distribution([o[f] for run in runs for o in run['orders']]) for f in fields}
     run_means = {f: distribution([run['metrics'][f]['mean'] for run in runs
                                   if run['metrics'][f]['mean'] is not None]) for f in fields}
+    initial_occupied = any(b.get('initial_pickup_arrivals_min') for b in config['lockers'])
+    initial_note = ('按配置计入初始占用，已有餐品不计入新到订单的等待统计。'
+                    if initial_occupied else '初始空柜，无实时状态接入。')
     return {'schema_version': '1.0', 'source_kind': config['source_kind'],
             'provenance': config['provenance'], 'seed': seed, 'replications': replications,
             'metrics': pooled, 'run_mean_distribution': run_means,
@@ -20,7 +23,7 @@ def predict(config, *, seed=0, replications=20):
                          'utilization': sum(run['lockers'][j]['utilization'] for run in runs) / replications,
                          'full_time_fraction': sum(run['lockers'][j]['full_time_fraction'] for run in runs) / replications}
                         for j, b in enumerate(config['lockers'])],
-            'warnings': ['初始空柜，无实时状态接入；到达窗口结束后排空。',
+            'warnings': [initial_note + '到达窗口结束后排空。',
                          '分位区间为样本分布，未经真实观测校准，不是置信区间。']}
 
 

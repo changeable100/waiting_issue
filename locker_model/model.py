@@ -34,6 +34,11 @@ def validate_config(config):
     for b in banks:
         integer(b['capacity'], 'capacity')
         integer(b['pickup_servers'], 'pickup_servers')
+        initial_arrivals = b.get('initial_pickup_arrivals_min', [])
+        if not isinstance(initial_arrivals, list) or len(initial_arrivals) > b['capacity']:
+            raise ValueError('initial_pickup_arrivals_min 必须为列表，且条数不能超过柜容量')
+        for arrival in initial_arrivals:
+            number(arrival, 'initial_pickup_arrivals_min')
     for field in ('notice_delay_samples_min', 'walk_samples_min', 'pickup_service_samples_min'):
         samples = config[field]
         if not isinstance(samples, list) or not samples:
@@ -77,7 +82,7 @@ def distribution(values):
 
 
 def simulate(config, seed=0):
-    """从空柜开始；到达窗口结束后排空，避免丢掉等待最久的订单。"""
+    """从给定占用状态开始，到达窗口结束后继续排空。"""
     validate_config(config)
     integer(seed, 'seed', 0)
     rng = random.Random(seed)
@@ -100,7 +105,36 @@ def simulate(config, seed=0):
     def snapshot(bid):
         trace.append({'time_min': env.now, 'locker_id': bid, **state[bid]})
 
-    for bid in state:
+    def pickup(bid, service):
+        s = state[bid]
+        with terminals[bid].request() as terminal:
+            waiting_for_terminal = not terminal.triggered
+            if waiting_for_terminal:
+                s['pickup_queue'] += 1
+                snapshot(bid)
+            yield terminal
+            pickup_start = env.now
+            if waiting_for_terminal:
+                s['pickup_queue'] -= 1
+            snapshot(bid)
+            yield env.timeout(service)
+        return pickup_start
+
+    def finish_initial_order(bid, slot, arrival, service):
+        with slot:
+            yield env.timeout(arrival)
+            yield from pickup(bid, service)
+            state[bid]['occupied'] -= 1
+            snapshot(bid)
+
+    for bank in config['lockers']:
+        bid = bank['id']
+        initial_arrivals = bank.get('initial_pickup_arrivals_min', [])
+        state[bid]['occupied'] = len(initial_arrivals)
+        for arrival in initial_arrivals:
+            slot = cabinets[bid].request()
+            service = rng.choice(config['pickup_service_samples_min'])
+            env.process(finish_initial_order(bid, slot, arrival, service))
         snapshot(bid)
 
     def process(o):
@@ -120,18 +154,8 @@ def simulate(config, seed=0):
             snapshot(bid)
             yield env.timeout(o['notice'] + o['walk'])
             student_arrival = env.now
-            with terminals[bid].request() as terminal:
-                waiting_for_terminal = not terminal.triggered
-                if waiting_for_terminal:
-                    s['pickup_queue'] += 1
-                    snapshot(bid)
-                yield terminal
-                pickup_start = env.now
-                if waiting_for_terminal:
-                    s['pickup_queue'] -= 1
-                snapshot(bid)
-                yield env.timeout(o['service'])
-                done = env.now
+            pickup_start = yield from pickup(bid, o['service'])
+            done = env.now
             s['occupied'] -= 1
             snapshot(bid)
         lead = o.get('upstream_min')
@@ -142,6 +166,7 @@ def simulate(config, seed=0):
                         'student_queue_wait_min': pickup_start - student_arrival,
                         'total_queue_wait_min': stored - o['arrival_min'] + pickup_start - student_arrival,
                         'pickup_service_min': o['service'],
+                        'student_total_stop_min': done - student_arrival,
                         'arrival_to_pickup_min': done - o['arrival_min'],
                         'order_time_min': None if lead is None else o['arrival_min'] - lead,
                         'order_to_pickup_min': None if lead is None else done - o['arrival_min'] + lead})
@@ -167,5 +192,5 @@ def simulate(config, seed=0):
             'horizon_min': horizon, 'drain_complete_min': env.now, 'orders': records,
             'metrics': {f: distribution([r[f] for r in records]) for f in
                         ('deposit_wait_min', 'student_queue_wait_min', 'total_queue_wait_min',
-                         'arrival_to_pickup_min')},
+                         'arrival_to_pickup_min', 'pickup_service_min', 'student_total_stop_min')},
             'lockers': pressure, 'trace': trace}

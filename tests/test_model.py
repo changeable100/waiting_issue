@@ -31,6 +31,42 @@ class ModelTests(unittest.TestCase):
         r = simulate(fixture(capacity=2, servers=2, walk=0, service=3))
         self.assertEqual(r['metrics']['student_queue_wait_min']['max'], 0)
 
+    def test_cabinet_stop_excludes_delivery_wait_and_walk(self):
+        c = fixture(arrivals=(0, 0, 0), capacity=2, walk=2, service=3)
+        r = simulate(c)
+        self.assertEqual([o['student_total_stop_min'] for o in r['orders']], [3, 6, 4])
+        metrics = predict(c, replications=2)['metrics']
+        self.assertEqual(metrics['student_total_stop_min']['count'], 6)
+        self.assertEqual(metrics['student_total_stop_min']['max'], 6)
+        self.assertEqual(metrics['pickup_service_min']['mean'], 3)
+
+    def test_initial_orders_occupy_slots_and_share_pickup_servers(self):
+        c = fixture(arrivals=(0, 0), capacity=2, walk=0, service=2)
+        c['lockers'][0]['initial_pickup_arrivals_min'] = [3, 3]
+        r = simulate(c)
+        self.assertEqual(r['trace'][0]['occupied'], 2)
+        self.assertEqual([o['deposit_wait_min'] for o in r['orders']], [5, 7])
+        self.assertEqual([o['student_queue_wait_min'] for o in r['orders']], [2, 2])
+        self.assertAlmostEqual(r['lockers'][0]['full_time_fraction'], 9 / 30)
+        self.assertEqual(r['drain_complete_min'], 11)
+
+    def test_initial_orders_drain_without_new_arrivals(self):
+        c = fixture(arrivals=(), service=2)
+        c['lockers'][0]['initial_pickup_arrivals_min'] = [35]
+        r = simulate(c)
+        self.assertEqual(r['orders'], [])
+        self.assertEqual(r['lockers'][0]['utilization'], 1)
+        self.assertEqual(r['drain_complete_min'], 37)
+        self.assertEqual(r['trace'][-1]['occupied'], 0)
+
+    def test_invalid_initial_occupancy(self):
+        for arrivals in (None, [0, 1], [-1], [True], [float('inf')]):
+            with self.subTest(arrivals=arrivals):
+                c = fixture()
+                c['lockers'][0]['initial_pickup_arrivals_min'] = arrivals
+                with self.assertRaises(ValueError):
+                    simulate(c)
+
     def test_empty_day(self):
         r = simulate(fixture(arrivals=()))
         self.assertEqual(r['orders'], [])

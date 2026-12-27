@@ -13,6 +13,7 @@
 | provenance | 非空，说明样本来源、日期范围、版本和假设；混合来源需在来源清单逐字段记录 |
 | horizon_min | 大于零的有限数，到达窗口分钟数 |
 | lockers | 非空数组；id 唯一字符串；capacity 和 pickup_servers 为正整数 |
+| lockers[].initial_pickup_arrivals_min | 可选，非负相对分钟数组。每项对应窗口开始时已占一个格口的订单，值为该订单的学生在窗口开始后何时加入取餐队列。缺省为空柜，条数不得超过 capacity |
 | arrival_profiles | 每元素为一日/窗口的完整到柜轨迹数组，至少一条轨迹，空日用 []；不是一条订单代表一天 |
 | 轨迹中的 id | 同一天唯一的匿名订单标识 |
 | arrival_min | 到柜相对分钟，0 ≤ 值 < horizon_min；等于窗口终点的订单归下一窗口 |
@@ -23,6 +24,8 @@
 | pickup_service_samples_min | 非空有限正样本数组，扫码开柜等操作 |
 
 不自动从原始 CSV 拟合参数；参数成员输出本配置。不同柜体/日期/天气分组的延迟如显著不同，应分场景提供；当前同一配置内各柜体共用样本池。缺失情境应返回缺失，不得静默降级晴天参数。`JsonParameterProvider` 以注册表精确匹配情境并校验配置。
+
+同一配置的各条到柜轨迹共用初始状态。已有订单与新订单竞争取餐操作位，操作结束后才释放柜位。已有订单计入占用、排队轨迹和排空时间。逐单记录和等待分布只统计窗口内新到的订单。若候选容量低于已有订单数，容量对比会拒绝该配置。
 
 ## 调用
 
@@ -41,7 +44,9 @@ comparison = compare_capacities(config, [8, 16, 24], seed=42, replications=20)
 
 ## 返回与错误
 
-`predict` 返回 schema_version、source_kind、provenance、seed、replications、metrics、run_mean_distribution、lockers、warnings。完整返回例见 `results/prediction.json`。`metrics` 的键为 deposit_wait_min、student_queue_wait_min、total_queue_wait_min、arrival_to_pickup_min，每项含 count、mean、p50、p90、p95、max。零订单时数值为 null，计数为 0；前端显示“无可用订单样本”，不能显示为零等待。
+`predict` 返回 schema_version、source_kind、provenance、seed、replications、metrics、run_mean_distribution、lockers、warnings。`metrics` 包含 deposit_wait_min、student_queue_wait_min、total_queue_wait_min、arrival_to_pickup_min、pickup_service_min、student_total_stop_min，每项含 count、mean、p50、p90、p95、max。零订单时数值为 null，计数为 0；前端显示“无可用订单样本”，不能显示为零等待。
+
+`pickup_service_min` 从开始验证到取走关门，对应资料包模板的 `(finish_time - start_auth_time) / 60`（原始时间差以秒计）。`student_total_stop_min` 从学生到柜到取走关门，等于学生排队与操作之和，对应 `total_stop_s / 60`。两项可用同口径的现场记录做留出验证。
 
 `lockers` 返回时间加权 utilization、full_time_fraction，均为 0—1。没有自动生成压力等级或“推荐最优容量”。`simulate` 另返回订单时刻和 `trace`；`trace` 的 occupied、delivery_queue、pickup_queue 分别为占用数、等柜位订单数、等待操作学生数，均不含正在操作的学生在 pickup_queue 内。
 

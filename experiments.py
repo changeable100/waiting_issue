@@ -1,10 +1,39 @@
 """合成场景是工程测试夹具，系数不代表校园测量值。"""
 import csv
 import json
+from copy import deepcopy
 from pathlib import Path
-from locker_model import compare_capacities, simulate
+from locker_model import compare_capacities, predict, simulate
 
 ROOT = Path(__file__).resolve().parent
+
+
+def run_pickup_sensitivity(config, *, seed, replications):
+    """逐项改变取餐条件，实验假设与原配置来源一并保留。"""
+    fast_pickup = deepcopy(config)
+    fast_pickup['pickup_service_samples_min'] = [5 / 60, 10 / 60, 15 / 60]
+
+    single_server = deepcopy(config)
+    for bank in single_server['lockers']:
+        bank['pickup_servers'] = 1
+
+    initial_backlog = deepcopy(config)
+    for bank in initial_backlog['lockers']:
+        bank.setdefault('initial_pickup_arrivals_min', [15] * (bank['capacity'] // 2))
+
+    scenarios = [
+        ('baseline', config, '原配置'),
+        ('fast_pickup', fast_pickup, '操作取 5、10、15 秒的试验值。资料包 L01/S01 仅记载数秒。'),
+        ('single_pickup_server', single_server, '每柜只允许一人操作，测试取餐通道受限。'),
+        ('initial_backlog', initial_backlog, '无明确初始状态的柜体假定半满（向下取整），已有订单的学生在第 15 分钟同时到柜。'),
+    ]
+    results = {}
+    for name, variant, assumption in scenarios:
+        if name != 'baseline':
+            variant['source_kind'] = 'synthetic' if config['source_kind'] == 'synthetic' else 'mixed'
+            variant['provenance'] += f'；敏感性试验假设（非实测）：{assumption}'
+        results[name] = predict(variant, seed=seed, replications=replications)
+    return results
 
 
 def run():
