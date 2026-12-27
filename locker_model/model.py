@@ -5,11 +5,12 @@ import statistics
 import simpy
 
 
-def number(value, name, positive=False):
+def number(value, name, positive=False, *, minimum=0):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f'{name} 必须为数值')
-    if not math.isfinite(value) or value < 0 or (positive and value == 0):
-        raise ValueError(f'{name} 必须为有限的非负数' + ('且大于零' if positive else ''))
+    if not math.isfinite(value) or value < minimum or (positive and value == 0):
+        bound = '大于零' if positive else f'不小于 {minimum}'
+        raise ValueError(f'{name} 必须为{bound}的有限数')
 
 
 def integer(value, name, minimum=1):
@@ -25,6 +26,8 @@ def validate_config(config):
     if not isinstance(config.get('provenance'), str) or not config['provenance'].strip():
         raise ValueError('provenance 不得为空')
     number(config['horizon_min'], 'horizon_min', True)
+    warmup = config.get('warmup_min', 0)
+    number(warmup, 'warmup_min')
     banks = config['lockers']
     if not isinstance(banks, list) or not banks:
         raise ValueError('至少配置一个外卖柜')
@@ -55,7 +58,7 @@ def validate_config(config):
             if not isinstance(oid, str) or not oid or oid in seen:
                 raise ValueError('订单 id 必须在每日轨迹内唯一')
             seen.add(oid)
-            number(order['arrival_min'], 'arrival_min')
+            number(order['arrival_min'], 'arrival_min', minimum=-warmup)
             if order['arrival_min'] >= config['horizon_min']:
                 raise ValueError('arrival_min 必须小于 horizon_min')
             if order['locker_id'] not in ids:
@@ -82,7 +85,7 @@ def distribution(values):
 
 
 def simulate(config, seed=0):
-    """从给定占用状态开始，到达窗口结束后继续排空。"""
+    """预热后统计窗口内状态，再排空所有已到达订单。"""
     validate_config(config)
     integer(seed, 'seed', 0)
     rng = random.Random(seed)
@@ -95,7 +98,8 @@ def simulate(config, seed=0):
                        'walk': rng.choice(config['walk_samples_min']),
                        'service': rng.choice(config['pickup_service_samples_min'])})
     orders.sort(key=lambda o: (o['arrival_min'], o['id']))
-    env = simpy.Environment()
+    warmup = config.get('warmup_min', 0)
+    env = simpy.Environment(initial_time=-warmup)
     cabinets = {b['id']: simpy.Resource(env, capacity=b['capacity']) for b in config['lockers']}
     terminals = {b['id']: simpy.Resource(env, capacity=b['pickup_servers']) for b in config['lockers']}
     state = {b['id']: {'occupied': 0, 'delivery_queue': 0, 'pickup_queue': 0} for b in config['lockers']}
@@ -138,7 +142,12 @@ def simulate(config, seed=0):
         snapshot(bid)
 
     def process(o):
-        yield env.timeout(o['arrival_min'])
+        if o['arrival_min'] < 0:
+            yield env.timeout(o['arrival_min'] + warmup)
+        else:
+            if warmup:
+                yield env.timeout(warmup)
+            yield env.timeout(o['arrival_min'])
         bid = o['locker_id']
         s = state[bid]
         with cabinets[bid].request() as slot:
@@ -158,6 +167,8 @@ def simulate(config, seed=0):
             done = env.now
             s['occupied'] -= 1
             snapshot(bid)
+        if o['arrival_min'] < 0:
+            return
         lead = o.get('upstream_min')
         records.append({'id': o['id'], 'locker_id': bid, 'arrival_min': o['arrival_min'],
                         'stored_min': stored, 'student_arrival_min': student_arrival,
@@ -179,17 +190,22 @@ def simulate(config, seed=0):
     for b in config['lockers']:
         points = [p for p in trace if p['locker_id'] == b['id']]
         area = full = 0.0
+        max_delivery_queue = max_pickup_queue = 0
         for i, point in enumerate(points):
             end = points[i + 1]['time_min'] if i + 1 < len(points) else horizon
-            dt = max(0, min(end, horizon) - min(point['time_min'], horizon))
+            dt = min(end, horizon) - max(point['time_min'], 0)
+            if dt <= 0:
+                continue
             area += point['occupied'] * dt
             full += (point['occupied'] == b['capacity']) * dt
+            max_delivery_queue = max(max_delivery_queue, point['delivery_queue'])
+            max_pickup_queue = max(max_pickup_queue, point['pickup_queue'])
         pressure.append({'locker_id': b['id'], 'utilization': area / (horizon * b['capacity']),
                          'full_time_fraction': full / horizon,
-                         'max_delivery_queue': max(p['delivery_queue'] for p in points),
-                         'max_pickup_queue': max(p['pickup_queue'] for p in points)})
+                         'max_delivery_queue': max_delivery_queue,
+                         'max_pickup_queue': max_pickup_queue})
     return {'seed': seed, 'source_kind': config['source_kind'], 'provenance': config['provenance'],
-            'horizon_min': horizon, 'drain_complete_min': env.now, 'orders': records,
+            'warmup_min': warmup, 'horizon_min': horizon, 'drain_complete_min': env.now, 'orders': records,
             'metrics': {f: distribution([r[f] for r in records]) for f in
                         ('deposit_wait_min', 'student_queue_wait_min', 'total_queue_wait_min',
                          'arrival_to_pickup_min', 'pickup_service_min', 'student_total_stop_min')},

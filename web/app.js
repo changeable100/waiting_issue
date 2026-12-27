@@ -12,8 +12,9 @@ function node(tag, attrs = {}, text) {
 }
 function drawOccupancy(run, capacity) {
   const width = 760, height = 235, left = 38, right = 18, top = 20, bottom = 34;
+  const start = -(run.warmup_min ?? 0);
   const end = Math.max(run.horizon_min, run.drain_complete_min, 1);
-  const x = t => left + t / end * (width - left - right);
+  const x = t => left + (t - start) / (end - start) * (width - left - right);
   const y = n => height - bottom - n / capacity * (height - top - bottom);
   const svg = node('svg', {viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-labelledby': 'trace-title trace-desc'});
   svg.append(node('title', {id: 'trace-title'}, '外卖柜格口占用随时间变化'));
@@ -22,23 +23,27 @@ function drawOccupancy(run, capacity) {
     const n = capacity * i / 4;
     svg.append(node('line', {x1: left, y1: y(n), x2: width - right, y2: y(n), stroke: '#e9efeb'}));
     svg.append(node('text', {x: left - 8, y: y(n) + 3, 'text-anchor': 'end'}, Number.isInteger(n) ? n : n.toFixed(1)));
-    const t = end * i / 4;
+    const t = start + (end - start) * i / 4;
     svg.append(node('text', {x: x(t), y: height - 14, 'text-anchor': 'middle'}, t.toFixed(0)));
   }
   svg.append(node('text', {x: left, y: 10}, '格口数'));
   svg.append(node('text', {x: width - right, y: height - 1, 'text-anchor': 'end'}, '相对时间 / 分钟'));
+  if (start < 0) {
+    svg.append(node('line', {x1: x(0), x2: x(0), y1: top, y2: height - bottom, stroke: '#acbcb7', 'stroke-dasharray': '4 4'}));
+  }
   svg.append(node('line', {x1: x(run.horizon_min), x2: x(run.horizon_min), y1: top, y2: height - bottom, stroke: '#acbcb7', 'stroke-dasharray': '4 4'}));
   svg.append(node('line', {x1: left, x2: width - right, y1: y(capacity), y2: y(capacity), stroke: '#cf9b47', 'stroke-dasharray': '5 4'}));
   const colors = ['#16796c', '#719cd0', '#b57d4f', '#9b7bc1'];
   run.lockers.forEach((bank, index) => {
     const points = run.trace.filter(p => p.locker_id === bank.locker_id);
-    let path = `M ${x(0)} ${y(0)}`;
+    let path = `M ${x(start)} ${y(0)}`;
     points.forEach(p => {path += ` H ${x(p.time_min)} V ${y(p.occupied)}`;});
     path += ` H ${x(end)}`;
     svg.append(node('path', {d: path, fill: 'none', stroke: colors[index % colors.length], 'stroke-width': 2, 'stroke-linejoin': 'round'}));
   });
   $('occupancy-chart').replaceChildren(svg);
-  $('trace-context').textContent = `种子 ${run.seed} · 首轮 ${run.orders.length} 单 · 窗口 ${run.horizon_min} 分钟 · 全部取走于第 ${run.drain_complete_min.toFixed(1)} 分钟`;
+  const warmupLabel = start < 0 ? ` · 预热 ${-start} 分钟` : '';
+  $('trace-context').textContent = `种子 ${run.seed}${warmupLabel} · 首轮窗口内到达 ${run.orders.length} 单 · 窗口 ${run.horizon_min} 分钟 · 最后事件 ${run.drain_complete_min.toFixed(1)} 分钟`;
 }
 function showResult(result) {
   const {settings: s, prediction: p, single_run: run} = result;

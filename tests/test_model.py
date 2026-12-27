@@ -78,6 +78,58 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(r['drain_complete_min'], 40)
         self.assertAlmostEqual(r['lockers'][0]['utilization'], 1 / 30)
 
+    def test_warmup_backlog_affects_window_orders_but_is_not_pooled(self):
+        c = fixture(arrivals=(-5, -4, 0), walk=0, service=8)
+        c.update(warmup_min=5, horizon_min=6)
+        r = simulate(c)
+        self.assertEqual(r['trace'][0]['time_min'], -5)
+        self.assertEqual([o['id'] for o in r['orders']], ['2'])
+        self.assertEqual(r['orders'][0]['deposit_wait_min'], 11)
+        self.assertEqual(r['drain_complete_min'], 19)
+        self.assertEqual(r['lockers'][0]['full_time_fraction'], 1)
+        self.assertEqual(r['lockers'][0]['max_delivery_queue'], 2)
+        p = predict(c, replications=2)
+        self.assertEqual((p['warmup_min'], p['horizon_min']), (5, 6))
+        self.assertEqual(p['metrics']['deposit_wait_min']['count'], 2)
+        self.assertEqual(p['metrics']['deposit_wait_min']['mean'], 11)
+
+    def test_peak_excludes_warmup_queue_cleared_at_window_start(self):
+        c = fixture(arrivals=(-2, -1), walk=0, service=2)
+        c.update(warmup_min=2, horizon_min=4)
+        r = simulate(c)
+        self.assertEqual(r['orders'], [])
+        self.assertEqual(r['lockers'][0]['full_time_fraction'], 0.5)
+        self.assertEqual(r['lockers'][0]['max_delivery_queue'], 0)
+        self.assertEqual(max(p['delivery_queue'] for p in r['trace']), 1)
+
+    def test_peak_excludes_drain_queue_but_keeps_its_wait(self):
+        c = fixture(arrivals=(0, 0), capacity=2, walk=5, service=3)
+        c['horizon_min'] = 5
+        r = simulate(c)
+        self.assertEqual(r['lockers'][0]['max_pickup_queue'], 0)
+        self.assertEqual(max(p['pickup_queue'] for p in r['trace']), 1)
+        self.assertEqual(r['metrics']['student_queue_wait_min']['max'], 3)
+        self.assertEqual(r['drain_complete_min'], 11)
+
+    def test_initial_orders_are_seeded_at_start_of_warmup(self):
+        c = fixture(arrivals=(0.1,), walk=0, service=1)
+        c['warmup_min'] = 10.1
+        c['lockers'][0]['initial_pickup_arrivals_min'] = [0]
+        r = simulate(c)
+        self.assertEqual(r['trace'][0]['occupied'], 1)
+        self.assertEqual(r['trace'][0]['time_min'], -10.1)
+        self.assertEqual(r['orders'][0]['deposit_wait_min'], 0)
+
+    def test_arrival_bounds_with_warmup(self):
+        for arrival in (-5.01, 30, True, float('nan')):
+            with self.subTest(arrival=arrival):
+                c = fixture(arrivals=(arrival,))
+                c['warmup_min'] = 5
+                with self.assertRaises(ValueError):
+                    simulate(c)
+        with self.assertRaises(ValueError):
+            simulate(fixture(arrivals=(-1,)))
+
     def test_t1_t3_identity(self):
         for o in simulate(fixture())['orders']:
             self.assertAlmostEqual(o['pickup_complete_min'] - o['order_time_min'], o['order_to_pickup_min'])
@@ -90,7 +142,7 @@ class ModelTests(unittest.TestCase):
     def test_invalid_inputs(self):
         for field, value in [('walk_samples_min', []), ('walk_samples_min', [-1]),
                              ('walk_samples_min', [float('nan')]), ('horizon_min', 0),
-                             ('pickup_service_samples_min', [0])]:
+                             ('pickup_service_samples_min', [0]), ('warmup_min', -1)]:
             with self.subTest(field=field, value=value):
                 c = fixture()
                 c[field] = value

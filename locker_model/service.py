@@ -18,12 +18,13 @@ def predict(config, *, seed=0, replications=20):
                     if initial_occupied else '初始空柜，无实时状态接入。')
     return {'schema_version': '1.0', 'source_kind': config['source_kind'],
             'provenance': config['provenance'], 'seed': seed, 'replications': replications,
+            'warmup_min': runs[0]['warmup_min'], 'horizon_min': runs[0]['horizon_min'],
             'metrics': pooled, 'run_mean_distribution': run_means,
             'lockers': [{'locker_id': b['id'],
                          'utilization': sum(run['lockers'][j]['utilization'] for run in runs) / replications,
                          'full_time_fraction': sum(run['lockers'][j]['full_time_fraction'] for run in runs) / replications}
                         for j, b in enumerate(config['lockers'])],
-            'warnings': [initial_note + '到达窗口结束后排空。',
+            'warnings': [initial_note + '预热订单影响柜体状态，等待分布仅统计正式窗口到达的订单，含其排空期等待。',
                          '分位区间为样本分布，未经真实观测校准，不是置信区间。']}
 
 
