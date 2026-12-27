@@ -1,0 +1,42 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/schemes/schemes",
+    "pages/status/status"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#0f766e",
+    "navigationBarTitleText": "校园外卖柜 · 爆仓预警",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f3f6f5"
+  },
+  "tabBar": {
+    "color": "#6b7d78",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "爆仓预警",
+        "iconPath": "assets/icons/predict.png",
+        "selectedIconPath": "assets/icons/predict-active.png"
+      },
+      {
+        "pagePath": "pages/schemes/schemes",
+        "text": "治堵沙盘",
+        "iconPath": "assets/icons/schemes.png",
+        "selectedIconPath": "assets/icons/schemes-active.png"
+      },
+      {
+        "pagePath": "pages/status/status",
+        "text": "服务状态",
+        "iconPath": "assets/icons/status.png",
+        "selectedIconPath": "assets/icons/status-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

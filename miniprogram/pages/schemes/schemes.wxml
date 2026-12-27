@@ -1,0 +1,60 @@
+<view class="page-wrap">
+  <view class="notice-box">
+    <text class="notice-tag">治堵沙盘</text>
+    <text>对比「催取加快取餐（不买柜）」与「把部分外卖分流到隔壁 B 柜」的实际减堵效果（合成验证数据）。</text>
+  </view>
+
+  <view class="card">
+    <view class="big-title">调节治堵办法 <text class="term">(软催取 & 邻柜分流)</text></view>
+    <view class="section-sub">{{contextText}}</view>
+
+    <view class="slider-item">
+      <view class="slider-head">
+        <text>① 弹窗催取：让学生早取餐</text>
+        <text class="slider-val">{{speedupPct}}%</text>
+      </view>
+      <slider min="0" max="35" step="5" value="{{speedupPct}}" activeColor="#0f766e" bindchange="onSpeedupChange" />
+    </view>
+
+    <view class="slider-item">
+      <view class="slider-head">
+        <text>② 邻柜分流：导去隔壁 B 柜</text>
+        <text class="slider-val">{{divertPct}}%</text>
+      </view>
+      <slider min="0" max="40" step="5" value="{{divertPct}}" activeColor="#1d4ed8" bindchange="onDivertChange" />
+    </view>
+
+    <button class="btn-primary" loading="{{loading}}" disabled="{{loading}}" bindtap="runSandbox">
+      {{loading ? '沙盘推演中…' : '更新治堵效果对比'}}
+    </button>
+  </view>
+
+  <view wx:if="{{errorMsg}}" class="error-box">{{errorMsg}}</view>
+
+  <view wx:if="{{loaded}}" class="takeaway-box teal-box">
+    <text class="takeaway-tag">省钱软治理结论（不买新柜子）</text>
+    <view class="takeaway-big">{{softHeadline}}</view>
+  </view>
+
+  <view wx:if="{{loaded}}" class="takeaway-box blue-box">
+    <text class="takeaway-tag blue-tag">隔壁 B 柜分流结论（负载均衡）</text>
+    <view class="takeaway-big">{{divHeadline}}</view>
+  </view>
+
+  <view wx:if="{{loaded}}" class="card">
+    <view class="big-title">四类校园场景抗压体检 <text class="term">(治理前 → 治理后)</text></view>
+    <view wx:for="{{stressRows}}" wx:key="scenario_id" class="stress-item">
+      <view class="stress-top">
+        <text class="stress-name">{{item.title}}</text>
+        <view class="stress-badges">
+          <text class="badge badge-{{item.before.level}}">{{item.before.badge}}</text>
+          <text class="arrow">→</text>
+          <text class="badge badge-{{item.after.level}}">{{item.after.badge}}</text>
+        </view>
+      </view>
+      <view class="stress-detail">
+        塞满概率：{{item.beforeFull}} → {{item.afterFull}} ｜ 放地上风险：{{item.beforeOver}} → {{item.afterOver}}
+      </view>
+    </view>
+  </view>
+</view>

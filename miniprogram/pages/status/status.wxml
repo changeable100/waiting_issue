@@ -1,0 +1,37 @@
+<view class="page-wrap">
+  <view class="card">
+    <view class="row-between">
+      <view class="section-title">Flask 后端连通状态</view>
+      <text class="pill {{online ? 'pill-teal' : 'pill-amber'}}">{{online ? '服务在线' : '未连接'}}</text>
+    </view>
+    <view class="section-sub">正式服务由 backend/app.py 提供，支持模拟器本机连接或局域网真机调试</view>
+
+    <view class="url-row">
+      <input class="url-input" value="{{apiUrl}}" bindinput="onUrlInput" placeholder="http://127.0.0.1:8765" />
+      <button class="btn-save" size="mini" bindtap="saveAndCheck">保存检测</button>
+    </view>
+    <view wx:if="{{errorMsg}}" class="error-box">{{errorMsg}}</view>
+  </view>
+
+  <view wx:if="{{online}}" class="card">
+    <view class="section-title">版本与缓存统计</view>
+    <view class="kv-row"><text class="kv-k">API 版本</text><text class="kv-v">{{statusData.api_version}}</text></view>
+    <view class="kv-row"><text class="kv-k">模型版本</text><text class="kv-v">{{statusData.model_version}}</text></view>
+    <view class="kv-row"><text class="kv-k">参数注册表版本</text><text class="kv-v">{{statusData.registry_version}}</text></view>
+    <view class="kv-row"><text class="kv-k">参数目录</text><text class="kv-v">{{statusData.registry_source}}</text></view>
+    <view class="kv-row"><text class="kv-k">可用场景数</text><text class="kv-v">{{statusData.scenario_count}} 类</text></view>
+    <view class="kv-row"><text class="kv-k">版本化缓存</text><text class="kv-v">{{cacheText}}</text></view>
+    <view class="kv-row"><text class="kv-k">计算超时上限</text><text class="kv-v">{{statusData.limits.timeout_sec}} 秒 / 并发 {{statusData.limits.max_concurrency}}</text></view>
+  </view>
+
+  <view wx:if="{{online}}" class="card">
+    <view class="section-title">团队五人联调边界</view>
+    <view wx:for="{{statusData.team_board}}" wx:key="member" class="team-item">
+      <view class="row-between">
+        <text class="team-name">{{item.member}} · {{item.module}}</text>
+        <text class="pill pill-gray">{{item.branch}}</text>
+      </view>
+      <view class="muted">{{item.state}}</view>
+    </view>
+  </view>
+</view>

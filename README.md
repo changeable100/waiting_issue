@@ -1,4 +1,40 @@
-# 校园外卖柜模型开发
+# 校园外卖柜系统集成与模型开发（`wzy/system-integration`）
+
+本分支为**王泽宇**（正式系统、前后端与集成交付主责）基于 `zpx/model-development` 切出的系统集成开发分支，**零改动复用 `locker_model/` 仿真核心**，新增正式 Flask v1 后端服务、版本化缓存与计算治理、大字易读 Web 工作台、以及原生微信小程序 `miniprogram/`。
+
+## 30 秒快速体验（队友克隆后一键运行）
+
+```powershell
+git clone --branch wzy/system-integration https://github.com/changeable100/waiting_issue.git
+cd waiting_issue
+```
+
+### 1. 一键启动后端与 Web 端（推荐）
+直接双击根目录 **`Start_System.cmd`**（首次运行会自动创建 `.venv` 并安装 `simpy` 与 `flask`，无需手动敲命令），随后自动打开：
+* **Web 爆仓预警与治堵沙盘**：`http://127.0.0.1:8765/`
+* **免安装小程序 1:1 手机预览**：`http://127.0.0.1:8765/mobile`（未装微信开发者工具时可直接用浏览器体验）
+
+> 若 8765 端口被占用，可在终端运行：`.\.venv\Scripts\python.exe backend\app.py --port 8766 --open`
+
+### 2. 在微信开发者工具中运行原生小程序（3 步）
+1. 保持上面启动的后端黑框处于运行状态；
+2. 打开 **微信开发者工具** → 选择「小程序」→「导入」，目录选本仓库下的 **`miniprogram`** 文件夹，AppID 直接点 **「测试号」**；
+3. 点击右上角 **「详情 → 本地设置」**，勾选 **「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」**，点「编译」即可直连本地后端。
+
+详细指南、API 契约与优化接入协议见：
+* [小程序导入与联调指南](docs/system/MINIPROGRAM_GUIDE.md)
+* [正式 Flask v1 接口契约](docs/system/API_CONTRACT.md)
+* [优化方案展示对接契约](docs/system/OPTIMIZATION_INPUT_CONTRACT.md)
+* [系统设计与集成阶段报告](docs/system/SYSTEM_PROGRESS_REPORT.md)
+
+### 3. 运行全量自动化测试（35 项）
+```powershell
+.\.venv\Scripts\python.exe run.py test
+```
+
+---
+
+## 原型底座说明（继承自 `zpx/model-development`）
 
 负责人：邹佩希。依据《校园外卖柜优化建模与仿真》立项申请书中的“模型构建与编程实现”分工，本仓库交付可独立运行的模型、参数对接接口、验证工具及逐步报告。具体子模块划分属于本次实施建议，尚未代替团队确认。原申请书未修改。
 

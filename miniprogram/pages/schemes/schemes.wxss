@@ -1,0 +1,111 @@
+.big-title {
+  font-size: 32rpx;
+  font-weight: 800;
+  color: #13211e;
+  margin-bottom: 10rpx;
+}
+
+.term {
+  font-size: 21rpx;
+  font-weight: 400;
+  color: #6b7d78;
+}
+
+.slider-item {
+  margin-bottom: 18rpx;
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #1e312d;
+}
+
+.slider-val {
+  color: #0f766e;
+  font-size: 30rpx;
+  font-weight: 800;
+}
+
+.takeaway-box {
+  border-radius: 18rpx;
+  padding: 24rpx 26rpx;
+  margin-bottom: 20rpx;
+  border: 2rpx solid #99d5c9;
+  background-color: #eefaf7;
+}
+
+.blue-box {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.takeaway-tag {
+  display: inline-block;
+  font-size: 21rpx;
+  font-weight: 800;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background-color: #ffffff;
+  color: #0f766e;
+  margin-bottom: 10rpx;
+}
+
+.blue-tag {
+  color: #1d4ed8;
+}
+
+.takeaway-big {
+  font-size: 32rpx;
+  font-weight: 800;
+  line-height: 1.45;
+  color: #13211e;
+}
+
+.stress-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #eaf0ee;
+}
+
+.stress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.stress-name {
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.stress-badges {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.arrow {
+  font-size: 24rpx;
+  color: #5a6c67;
+  font-weight: 700;
+}
+
+.badge {
+  font-size: 21rpx;
+  font-weight: 800;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  color: #ffffff;
+}
+
+.badge-good { background-color: #059669; }
+.badge-warn { background-color: #d97706; }
+.badge-danger { background-color: #dc2626; }
+
+.stress-detail {
+  font-size: 22rpx;
+  color: #4f635e;
+}

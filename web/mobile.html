@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>校园外卖柜 · 爆仓预警小程序预览</title>
+  <link rel="stylesheet" href="/mobile.css">
+  <script src="/mobile.js" defer></script>
+</head>
+<body>
+<div class="wx-shell">
+  <header class="wx-nav">
+    <span class="wx-title" id="wx-title">校园外卖柜 · 爆仓预警</span>
+    <span class="wx-capsule" aria-hidden="true">••• | ◎</span>
+  </header>
+
+  <main class="wx-body">
+    <!-- 页面 1：爆仓预警 -->
+    <section id="mp-predict" class="mp-page active">
+      <div class="mp-notice">
+        <span class="mp-tag">合成验证数据</span>
+        直连 Flask <code>/api/v1/predictions</code>，大字展示爆仓与放地上风险。
+      </div>
+
+      <div class="mp-card">
+        <div class="mp-title">选择高峰场景 <span class="mp-term">(天气·时段·格口)</span></div>
+        <div class="mp-chips">
+          <button type="button" class="mp-chip" data-preset="normal">晴天午峰</button>
+          <button type="button" class="mp-chip" data-preset="rain">雨天午峰</button>
+          <button type="button" class="mp-chip" data-preset="exam">雨天考试周</button>
+          <button type="button" class="mp-chip" data-preset="tight">8格满载</button>
+        </div>
+
+        <div class="mp-grid2">
+          <label>日期<select id="m-day"><option value="weekday">工作日</option><option value="weekend">周末</option></select></label>
+          <label>天气<select id="m-weather"><option value="clear">晴天</option><option value="rain" selected>雨天</option></select></label>
+          <label>时段<select id="m-period"><option value="lunch">午高峰</option><option value="dinner">晚高峰</option></select></label>
+          <label>周次<select id="m-week"><option value="normal">普通周</option><option value="exam">考试周</option></select></label>
+        </div>
+
+        <div class="mp-grid3">
+          <label>主柜格口<input id="m-cap" type="number" min="1" max="200" value="16"></label>
+          <label>放地上阈值<select id="m-patience"><option value="2">2分钟</option><option value="3" selected>3分钟</option><option value="5">5分钟</option></select></label>
+          <label>轮次<input id="m-reps" type="number" min="1" max="100" value="20"></label>
+        </div>
+
+        <button type="button" id="m-run" class="mp-btn">查询爆仓与放地上风险</button>
+      </div>
+
+      <div id="m-err" class="mp-err" hidden></div>
+
+      <div id="m-verdict" class="mp-verdict good" hidden>
+        <div class="mp-row">
+          <span id="m-v-badge" class="mp-v-badge">顺畅</span>
+          <span id="m-cache" class="mp-cache-txt">—</span>
+        </div>
+        <div id="m-v-head" class="mp-v-head">—</div>
+        <div id="m-v-adv" class="mp-v-adv">—</div>
+      </div>
+
+      <div id="m-result" class="mp-card" hidden>
+        <p id="m-ctx" class="mp-sub">—</p>
+        <div class="mp-kpis">
+          <div class="mp-kpi">
+            <span class="k-big">塞满概率</span><small class="k-term">(满柜占比)</small>
+            <strong id="m-full">—</strong>
+          </div>
+          <div class="mp-kpi">
+            <span class="k-big">存餐要等</span><small class="k-term">(投递等待)</small>
+            <strong id="m-dep">—</strong><small>分钟</small>
+          </div>
+          <div class="mp-kpi kpi-risk">
+            <span class="k-big">放地上风险</span><small class="k-term">(溢流率)</small>
+            <strong id="m-over" class="risk">—</strong><small id="m-over-cnt">约 0 份</small>
+          </div>
+        </div>
+
+        <div class="mp-sub-head">什么时候最挤？分时段红绿灯 <span class="mp-term">(每10分钟)</span></div>
+        <div id="m-peak-tip" class="mp-peak-tip">—</div>
+        <div id="m-tl" class="mp-tl"></div>
+        <p id="m-prov" class="mp-meta"></p>
+      </div>
+    </section>
+
+    <!-- 页面 2：治堵沙盘 -->
+    <section id="mp-schemes" class="mp-page">
+      <div class="mp-card">
+        <div class="mp-title">调节治堵办法 <span class="mp-term">(软催取 & 邻柜分流)</span></div>
+        <div class="mp-slider">
+          <div class="mp-row"><span>① 弹窗催取：早取餐</span><strong id="m-sp-val">20%</strong></div>
+          <input id="m-sp" type="range" min="0" max="35" step="5" value="20">
+        </div>
+        <div class="mp-slider">
+          <div class="mp-row"><span>② 邻柜分流：导去 B 柜</span><strong id="m-dv-val">20%</strong></div>
+          <input id="m-dv" type="range" min="0" max="40" step="5" value="20">
+        </div>
+        <button type="button" id="m-sb-run" class="mp-btn">刷新治堵效果</button>
+      </div>
+      <div id="m-sb-out"></div>
+    </section>
+
+    <!-- 页面 3：服务状态 -->
+    <section id="mp-status" class="mp-page">
+      <div class="mp-card">
+        <div class="mp-row">
+          <strong class="mp-title">后端服务连通状态</strong>
+          <span id="m-srv-pill" class="mp-pill">检测中…</span>
+        </div>
+        <div id="m-status-kv" class="mp-kv"></div>
+        <button type="button" id="m-refresh-status" class="mp-btn-outline">刷新状态</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="wx-tabbar" role="tablist">
+    <button type="button" class="wx-tab active" data-mp="predict">🚦 爆仓预警</button>
+    <button type="button" class="wx-tab" data-mp="schemes">🛠 治堵沙盘</button>
+    <button type="button" class="wx-tab" data-mp="status">⚙ 服务状态</button>
+  </nav>
+</div>
+</body>
+</html>

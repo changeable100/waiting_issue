@@ -1,0 +1,61 @@
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 10rpx;
+}
+
+.url-row {
+  display: flex;
+  gap: 12rpx;
+  align-items: center;
+  margin-bottom: 14rpx;
+}
+
+.url-input {
+  flex: 1;
+  height: 70rpx;
+  padding: 0 18rpx;
+  background-color: #f8fbfa;
+  border: 1rpx solid #cfdcd7;
+  border-radius: 12rpx;
+  font-size: 25rpx;
+}
+
+.btn-save {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+  height: 70rpx;
+  line-height: 70rpx;
+  padding: 0 24rpx !important;
+  border-radius: 12rpx;
+  font-size: 24rpx !important;
+}
+
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #eef3f1;
+  font-size: 24rpx;
+}
+
+.kv-k {
+  color: #5a6c67;
+}
+
+.kv-v {
+  font-weight: 600;
+  color: #162320;
+}
+
+.team-item {
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #eef3f1;
+}
+
+.team-name {
+  font-size: 25rpx;
+  font-weight: 700;
+}

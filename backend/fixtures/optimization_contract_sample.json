@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "delivery_status": "contract_placeholder",
+  "is_placeholder": true,
+  "owner": "陈子吉（优化模块待正式交付，当前为系统联调占位样例）",
+  "source_kind": "synthetic",
+  "provenance": "引自现有仓库 results/experiments.csv 中 weekday_clear_lunch_normal（种子 42，20 次重复）合成基线数据，仅用于验证系统展示契约，不作为正式优化结论。",
+  "scenario_id": "weekday_clear_lunch_normal",
+  "scenario_label": "工作日 · 晴天 · 午高峰 · 普通周",
+  "baseline_scheme_id": "OPT-BASE-16",
+  "objective_definition": "以 deposit_wait_min（骑手投递等待）为主目标，同时独立报告 student_queue_wait_min（学生操作排队）与满柜时间占比，不混同两类等待。",
+  "constraints_note": "占位样例仅演示 3 组固定分柜容量（8/16/24 格，单柜 2 台取餐操作位）对比结构；正式成本约束与搜索结果待优化模块替换。",
+  "schemes": [
+    {
+      "scheme_id": "OPT-COMPACT-08",
+      "scheme_name": "对照方案 A · 紧凑容量（8 格）",
+      "tag": "compact",
+      "config": {
+        "locker_count": 1,
+        "capacity_per_locker": 8,
+        "pickup_servers": 2
+      },
+      "metrics": {
+        "deposit_wait_mean_min": 18.18,
+        "student_queue_wait_mean_min": 0.01,
+        "total_queue_wait_p90_min": 35.63,
+        "utilization": 0.848,
+        "full_time_fraction": 0.755
+      },
+      "cost_note": "格口规模最小（基线 0.50×），但合成负载下满柜占比达 75.5%，投递阻塞严重。",
+      "vs_baseline": "较 16 格基线投递等待显著上升"
+    },
+    {
+      "scheme_id": "OPT-BASE-16",
+      "scheme_name": "基线方案 B · 基准容量（16 格）",
+      "tag": "baseline",
+      "config": {
+        "locker_count": 1,
+        "capacity_per_locker": 16,
+        "pickup_servers": 2
+      },
+      "metrics": {
+        "deposit_wait_mean_min": 0.53,
+        "student_queue_wait_mean_min": 0.03,
+        "total_queue_wait_p90_min": 2.37,
+        "utilization": 0.517,
+        "full_time_fraction": 0.167
+      },
+      "cost_note": "当前基准配置（1.00×），用于横向对照参考。",
+      "vs_baseline": "基准对照"
+    },
+    {
+      "scheme_id": "OPT-EXPAND-24",
+      "scheme_name": "候选方案 C · 扩容对比（24 格）",
+      "tag": "expanded",
+      "config": {
+        "locker_count": 1,
+        "capacity_per_locker": 24,
+        "pickup_servers": 2
+      },
+      "metrics": {
+        "deposit_wait_mean_min": 0.00,
+        "student_queue_wait_mean_min": 0.03,
+        "total_queue_wait_p90_min": 0.08,
+        "utilization": 0.345,
+        "full_time_fraction": 0.001
+      },
+      "cost_note": "格口增量 +50%（1.50×），合成负载下投递等待近乎消除，但学生操作排队未同步下降。",
+      "vs_baseline": "合成测试下投递等待大幅下降（非实证优化结论）"
+    }
+  ],
+  "limitations": [
+    "当前数据全部为合成夹具（synthetic），仅用于前后端联调展示，不得宣称达成申请书 10% 等待改善目标。",
+    "待陈子吉在 optimization/ 完成候选搜索与成本约束建模后，将输出文件放入 results/optimization/schemes.json，系统层无需改代码即可自动切换为正式结果。"
+  ]
+}

@@ -1,0 +1,127 @@
+<view class="page-wrap">
+  <view class="notice-box">
+    <text class="notice-tag">合成验证数据</text>
+    <text>直连本地 Flask /api/v1/predictions，当前展示合成高峰场景下的爆仓与放地上风险。</text>
+  </view>
+
+  <!-- 快捷情景选择 -->
+  <view class="card">
+    <view class="big-title">选择高峰场景 <text class="term">(天气·时段·格口数)</text></view>
+    <view class="preset-row">
+      <view class="preset-chip" bindtap="applyPreset" data-preset="normal">平日晴天午峰</view>
+      <view class="preset-chip" bindtap="applyPreset" data-preset="rain">雨天午峰</view>
+      <view class="preset-chip" bindtap="applyPreset" data-preset="exam">雨天考试周</view>
+      <view class="preset-chip" bindtap="applyPreset" data-preset="tight">8格满载</view>
+    </view>
+
+    <view class="grid-2">
+      <view class="field">
+        <text class="label">日期</text>
+        <picker mode="selector" range="{{dayLabels}}" value="{{dayIdx}}" bindchange="onDayChange">
+          <view class="picker-box">{{dayLabels[dayIdx]}} ▾</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">天气</text>
+        <picker mode="selector" range="{{weatherLabels}}" value="{{weatherIdx}}" bindchange="onWeatherChange">
+          <view class="picker-box">{{weatherLabels[weatherIdx]}} ▾</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">时段</text>
+        <picker mode="selector" range="{{periodLabels}}" value="{{periodIdx}}" bindchange="onPeriodChange">
+          <view class="picker-box">{{periodLabels[periodIdx]}} ▾</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">周次</text>
+        <picker mode="selector" range="{{weekLabels}}" value="{{weekIdx}}" bindchange="onWeekChange">
+          <view class="picker-box">{{weekLabels[weekIdx]}} ▾</view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="grid-3">
+      <view class="field">
+        <text class="label">主柜格口数</text>
+        <input class="input-box" type="number" value="{{capacity}}" bindinput="onCapacityInput" />
+      </view>
+      <view class="field">
+        <text class="label">放地上阈值(分)</text>
+        <picker mode="selector" range="{{patienceLabels}}" value="{{patienceIdx}}" bindchange="onPatienceChange">
+          <view class="picker-box">{{patienceLabels[patienceIdx]}}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="label">模拟轮次</text>
+        <input class="input-box" type="number" value="{{replications}}" bindinput="onRepInput" />
+      </view>
+    </view>
+
+    <view wx:if="{{dirty && hasResult}}" class="dirty-tip">
+      条件已经改过了，点下面绿色按钮刷新预测结果。
+    </view>
+
+    <button class="btn-primary" hover-class="btn-primary-hover" loading="{{loading}}" disabled="{{loading}}" bindtap="runPredict">
+      {{loading ? '正在预测爆仓风险…' : '查询当前爆仓与放地上风险'}}
+    </button>
+  </view>
+
+  <view wx:if="{{errorMsg}}" class="error-box">{{errorMsg}}</view>
+
+  <!-- 大字一句话结论卡 -->
+  <view wx:if="{{hasResult}}" class="verdict-card verdict-{{verdictLevel}}">
+    <view class="verdict-top">
+      <text class="verdict-badge badge-{{verdictLevel}}">{{verdictBadge}}</text>
+      <text class="cache-tag">缓存 {{cacheStatus}} · {{elapsedMs}}ms</text>
+    </view>
+    <view class="verdict-headline">{{verdictHeadline}}</view>
+    <view class="verdict-advice">{{verdictAdvice}}</view>
+  </view>
+
+  <!-- 核心三大现实指标 -->
+  <view wx:if="{{hasResult}}" class="card">
+    <view class="context-line">{{resultContext}}</view>
+    <view class="kpi-grid">
+      <view class="kpi-item">
+        <text class="kpi-big-label">柜子塞满概率</text>
+        <text class="kpi-term">(满柜时间占比)</text>
+        <view class="kpi-val-row"><text class="kpi-val">{{fullPctText}}</text></view>
+      </view>
+      <view class="kpi-item">
+        <text class="kpi-big-label">骑手存餐要等</text>
+        <text class="kpi-term">(平均投递等待)</text>
+        <view class="kpi-val-row">
+          <text class="kpi-val">{{depositMean}}</text>
+          <text class="kpi-unit" wx:if="{{depositMean !== '无可用样本'}}">分</text>
+        </view>
+      </view>
+      <view class="kpi-item kpi-risk">
+        <text class="kpi-big-label">放地上风险</text>
+        <text class="kpi-term">(超{{patienceVal}}分溢流)</text>
+        <view class="kpi-val-row"><text class="kpi-val risk-val">{{overflowPctText}}</text></view>
+        <text class="kpi-sub">约 {{overflowOrders}} 份</text>
+      </view>
+    </view>
+
+    <!-- 12 段分时段红黄绿拥堵条 -->
+    <view class="sub-block">
+      <view class="big-sub-title">什么时候最挤？分时段红绿灯 <text class="term">(每10分钟)</text></view>
+      <view class="peak-tip">{{peakSummary}}</view>
+      <view class="tl-grid">
+        <view wx:for="{{timeline}}" wx:key="index" class="tl-cell tl-{{item.level}}">
+          <text class="tl-time">{{item.label}}</text>
+          <text class="tl-state">{{item.status_text}}</text>
+          <text class="tl-meta">满{{item.fullPct}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 取餐排队与来源说明 -->
+    <view class="meta-box">
+      <view>取餐窗口排队（学生扫码操作）：{{pickupMean}} 分钟（当前为分散到达基线）</view>
+      <view>平均格口利用率：{{utilText}} ｜ 参数版本：{{paramVersion}}</view>
+      <view>来源：{{provenance}}</view>
+    </view>
+  </view>
+</view>
